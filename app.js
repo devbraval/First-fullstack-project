@@ -12,12 +12,11 @@ app.set("views",path.join(__dirname,"views"));
 app.set("view engine","ejs");
 const ejsMate = require("ejs-mate");
 const ExpressError = require("./utils/ExpressError");
-
 const listingsRouter = require("./routes/listing");
 const reviewsRouter = require("./routes/review");
 const userRouter = require("./routes/user");
-
 const session = require("express-session");
+const MongoStore = require('connect-mongo');
 const flash = require("connect-flash");
 const passport = require("passport");
 const LocalStrategy = require("passport-local").Strategy;
@@ -41,9 +40,21 @@ app.get("/privacy",(req,res)=>{
 app.get("/terms",(req,res)=>{
     res.render("terms.ejs");
 });
+const dbUrl = process.env.ATLASTDB_URL;
+const store = MongoStore.create({
+    mongoUrl:dbUrl,
+    crypto:{
+        secret:process.env.SECRET,
+    },
+    touchAfter:24*3600,
+});
 
+store.on("error",()=>{
+    console.log("ERROR in MONGO SESSION STORE",err);
+})
 const sessionOption = {
-     secret: "mysupersecretecode",
+    store,
+    secret: process.env.SECRET,
     resave: false,
     saveUninitialized: true,
     cookie: {
@@ -52,16 +63,19 @@ const sessionOption = {
         httpOnly: true,
     }
 };
+
+
 passport.use(new LocalStrategy(User.authenticate()));
 const port = 8080;
-const mongoose_url = "mongodb://127.0.0.1:27017/wanderlust";
+// const mongoose_url = "mongodb://127.0.0.1:27017/wanderlust";
+
 main().then(()=>{
     console.log("connected to DB");
 }).catch((err)=>{
     console.log(err);
 });
 async function main() {
-    await mongoose.connect(mongoose_url);
+    await mongoose.connect(dbUrl);
 }
 // app.get("/",(req,res)=>{
 //     res.send("working");
